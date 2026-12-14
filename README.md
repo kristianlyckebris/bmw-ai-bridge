@@ -1,6 +1,6 @@
 <div align="center">
 
-<p align="right"><strong>English</strong> | <a href="README.pl.md">Polski</a></p>
+<p align="right"><strong>English</strong> | <a href="README.pl.md">Polski</a> | <a href="README.sv.md">Svenska</a></p>
 
 # BMW AI Bridge (`bmw-ai-bridge`)
 
@@ -74,7 +74,7 @@ Connect **Claude Desktop, Cursor, Codex, Antigravity**, or any **Model Context P
 | ✅ | **Native EDIABAS 64-bit (`api64.dll`)** | Direct job execution over ENET, ICOM, and dedicated **D-CAN (`EdiabasLib`)** worker (`ediabas_run_job`, `ediabas_clear_faults`) |
 | ✅ | **Tool32 BEST/2 Offline Inspector** | Inspect 1,433 `.prg` & 433 `.grp` files (jobs, arguments, results, tables) without a car (`ediabas_sgbd_catalog`, `ediabas_sgbd_inspect_deep`) |
 | ✅ | **Live Telemetry & Health / Pre-Purchase Audit** | Multi-ECU live telemetry, full Vehicle Health Report, and Pre-Purchase Forensic Audit (`ediabas_live_telemetry`, `vehicle_health_report`, `vehicle_pre_purchase_audit`) |
-| ✅ | **Zero-Write Web UI Cockpit (PL / EN)** | Local `127.0.0.1:8765` live dashboard, ECU matrix, SVG viewer & gauges (`bmw_ai_bridge.cli ui`) |
+| ✅ | **Zero-Write Web UI Cockpit (PL / EN / SV)** | Local `127.0.0.1:8765` live dashboard, ECU matrix, SVG viewer & gauges (`bmw_ai_bridge.cli ui`) |
 | ✅ | **Live Vehicle Verification (ENET — Read / Telemetry / Backup)** | Verified live on BMW F48 (19/19 ECUs, 88/88 road telemetry reads, 22× NCD backup); automated tests 171/171 passing |
 | ☐ | **Modular Folder Refactor** | Splitting monolithic `server.py` & `EsysPsdzWorker.java` right after live testing |
 
@@ -85,7 +85,7 @@ Connect **Claude Desktop, Cursor, Codex, Antigravity**, or any **Model Context P
 ```mermaid
 flowchart LR
     AI["AI Client<br/>Claude / Cursor / Codex / Antigravity"] <-->|MCP stdio| MCP["bmw-ai-bridge MCP Server<br/>Python 3.11+ (40 Tools)"]
-    UI["Zero-Write Web UI Cockpit<br/>127.0.0.1:8765 (PL / EN)"] -.->|SSE Read-Only| MCP
+    UI["Zero-Write Web UI Cockpit<br/>127.0.0.1:8765 (PL / EN / SV)"] -.->|SSE Read-Only| MCP
 
     subgraph Safety["Fail-Closed Safety Layer"]
         SG["SafetyGate<br/>Voltage / RPM=0 / DME Lock<br/>Golden Backup / plan_hash"]
