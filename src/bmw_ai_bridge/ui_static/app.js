@@ -58,7 +58,7 @@
   }
 
   function makeEmptyPeaks() {
-    return { rpm: 0, speed: 0, boost: null, oil: null, minVolt: null, zero100: null };
+    return { rpm: null, speed: null, boost: null, oil: null, minVolt: null, zero100: null };
   }
 
   function L(pl, en) {
@@ -79,8 +79,8 @@
 
   function renderPeaks() {
     const na = L("brak", "N/A");
-    $("#pk-rpm").textContent = `${Math.round(state.peaks.rpm)} rpm`;
-    $("#pk-speed").textContent = `${Math.round(state.peaks.speed)} km/h`;
+    $("#pk-rpm").textContent = state.peaks.rpm != null ? `${Math.round(state.peaks.rpm)} rpm` : na;
+    $("#pk-speed").textContent = state.peaks.speed != null ? `${Math.round(state.peaks.speed)} km/h` : na;
     $("#pk-boost").textContent = state.peaks.boost != null ? `${state.peaks.boost.toFixed(2)} bar` : na;
     $("#pk-oil").textContent = state.peaks.oil != null ? `${Math.round(state.peaks.oil)} °C` : na;
     $("#pk-volt").textContent = state.peaks.minVolt != null ? `${state.peaks.minVolt.toFixed(2)} V` : na;
@@ -122,6 +122,9 @@
     pollingTimer: null,
     pollingActive: false,
     pollingYielded: false,
+    // "" while snapshots arrive; "state" when /api/state failed at boot, "sse" after the stream errored.
+    // While set, the last snapshot is stale and the bus status is shown as unknown, never as free.
+    linkLost: "",
     demoTimer: null,
     demoTick: 0,
     samples: [],
@@ -250,6 +253,43 @@
   // ------------------------------------------------------------------------
   // Topbar, AI Strip, ECU Matrix, MCP Stream & Safety Render
   // ------------------------------------------------------------------------
+  /* The header pill is the operator's at-a-glance "is the bus free" signal, so it may only turn green on
+     a fresh snapshot that says CLEAR. A missing shield_state, a failed /api/state or a dropped SSE stream
+     all render as "unknown" (amber); otherwise a language switch would repaint the last CLEAR snapshot
+     green while the stream is down. */
+  function renderShieldPill(shield) {
+    const sp = $("#shield-pill");
+    const txt = $("#shield-text");
+    if (!sp || !txt) return;
+    sp.classList.remove("state-ok", "state-warn", "state-danger");
+    const sh = shield || {};
+    const shState = state.linkLost ? "" : (sh.shield_state || "");
+    sp.title = state.linkLost ? "" : L(sh.reason_pl || "", sh.reason_en || sh.reason_pl || "");
+    if (!shState) {
+      sp.classList.add("state-warn");
+      txt.textContent = state.linkLost === "sse"
+        ? L("Status magistrali nieznany (brak SSE)", "Bus status unknown (no SSE)")
+        : L("Status magistrali nieznany", "Bus status unknown");
+    } else if (shState === "CLEAR") {
+      sp.classList.add("state-ok");
+      txt.textContent = L("Magistrala wolna", "Bus free");
+    } else if (shState === "UNRESOLVED_LATCH") {
+      sp.classList.add("state-danger");
+      txt.textContent = L("Blokada UNKNOWN", "UNKNOWN Latch");
+    } else {
+      sp.classList.add("state-warn");
+      const rem = sh.cooldown_remaining_s ? ` (${sh.cooldown_remaining_s} s)` : "";
+      const labels = {
+        AI_ACTIVE: L("AI aktywne", "AI active"),
+        AI_COOLDOWN: L("Wyciszanie po AI", "AI cooldown"),
+        PLAN_PENDING: L("Aktywny plan_hash", "Pending plan_hash"),
+        BUS_LOCKED: L("Magistrala zajęta", "Bus locked"),
+        EXTERNAL_BMW_TOOL: L("Zewnętrzne narzędzie BMW", "External BMW tool"),
+      };
+      txt.textContent = `${labels[shState] || shState}${rem}`;
+    }
+  }
+
   function applyStateSnapshot(st) {
     if (!st || !st.ok) return;
     state.latest = st;
@@ -275,29 +315,7 @@
     $("#top-rpm").textContent = vctx.rpm != null ? `${Math.round(Number(vctx.rpm))} rpm` : na;
     $("#top-speed").textContent = vctx.vehicle_speed_kmh != null ? `${Math.round(Number(vctx.vehicle_speed_kmh))} km/h` : na;
 
-    // Shield pill
-    const sp = $("#shield-pill");
-    const shState = shield.shield_state || "CLEAR";
-    sp.classList.remove("state-ok", "state-warn", "state-danger");
-    if (shState === "CLEAR") {
-      sp.classList.add("state-ok");
-      $("#shield-text").textContent = L("Magistrala wolna", "Bus free");
-    } else if (shState === "UNRESOLVED_LATCH") {
-      sp.classList.add("state-danger");
-      $("#shield-text").textContent = L("Blokada UNKNOWN", "UNKNOWN Latch");
-    } else {
-      sp.classList.add("state-warn");
-      const rem = shield.cooldown_remaining_s ? ` (${shield.cooldown_remaining_s} s)` : "";
-      const labels = {
-        AI_ACTIVE: L("AI aktywne", "AI active"),
-        AI_COOLDOWN: L("Wyciszanie po AI", "AI cooldown"),
-        PLAN_PENDING: L("Aktywny plan_hash", "Pending plan_hash"),
-        BUS_LOCKED: L("Magistrala zajęta", "Bus locked"),
-        EXTERNAL_BMW_TOOL: L("Zewnętrzne narzędzie BMW", "External BMW tool"),
-      };
-      $("#shield-text").textContent = `${labels[shState] || shState}${rem}`;
-    }
-    sp.title = L(shield.reason_pl || "", shield.reason_en || shield.reason_pl || "");
+    renderShieldPill(shield);
 
     // AI-Priority Yield banner
     if (state.pollingActive && !shield.live_polling_allowed) {
@@ -317,7 +335,7 @@
     // AI status strip
     const strip = $("#ai-strip");
     strip.classList.toggle("is-active", Boolean(ai.ai_active));
-    strip.classList.toggle("is-danger", ai.severity === "danger" || shState === "UNRESOLVED_LATCH");
+    strip.classList.toggle("is-danger", ai.severity === "danger" || shield.shield_state === "UNRESOLVED_LATCH");
     $("#ai-phase").textContent = ai.current_phase || "IDLE";
     $("#ai-narration").textContent = pickNarration(
       ai.narration_pl || "Gotowy. Oczekiwanie na polecenie MCP.",
@@ -562,13 +580,15 @@
       }).join("");
       body.innerHTML = `
         <div class="summary-bar" style="margin-bottom:10px;">
-          <div class="sum-item"><span>${esc(L("Błędy DTC", "DTC faults"))}</span><strong class="mono">${esc(s.dtc_count ?? 0)}</strong></div>
-          <div class="sum-item"><span>${esc(L("Sterowniki", "Control units"))}</span><strong class="mono">${esc(s.ecus_scanned ?? 0)}</strong></div>
+          <div class="sum-item"><span>${esc(L("Błędy DTC", "DTC faults"))}</span><strong class="mono">${esc(s.dtc_count ?? L("brak", "N/A"))}</strong></div>
+          <div class="sum-item"><span>${esc(L("Sterowniki", "Control units"))}</span><strong class="mono">${esc(s.ecus_scanned ?? L("brak", "N/A"))}</strong></div>
           <div class="sum-item"><span>${esc(L("Napięcie KL30", "KL30 voltage"))}</span><strong class="mono">${s.voltage_v != null ? `${Number(s.voltage_v).toFixed(2)} V` : esc(L("brak", "N/A"))}</strong></div>
         </div>
         ${dtcRows
           ? `<table class="grid-table"><thead><tr><th>${esc(L("Kod", "Code"))}</th><th>ECU</th><th>${esc(L("Opis", "Description"))}</th><th>${esc(L("Akcja", "Action"))}</th></tr></thead><tbody>${dtcRows}</tbody></table>`
-          : (Number(s.dtc_count || 0) > 0
+          : (s.dtc_count == null
+            ? `<div class="empty-box"><p>${esc(L("Liczba błędów DTC nieznana (szczegóły w pełnym raporcie).", "DTC fault count unknown (details in the full report)."))}</p></div>`
+            : Number(s.dtc_count) > 0
             ? `<div class="empty-box"><p>${esc(L(`Wykryto ${s.dtc_count} błędów DTC (szczegóły w pełnym raporcie).`, `${s.dtc_count} DTC faults detected (details in the full report).`))}</p></div>`
             : `<div class="empty-box"><p>${esc(L("Nie wykryto błędów DTC.", "No DTC faults detected."))}</p></div>`)}
       `;
@@ -591,7 +611,7 @@
       `).join("");
       body.innerHTML = rows
         ? `<table class="grid-table"><thead><tr><th>${esc(L("Grupa", "Group"))}</th><th>${esc(L("Parametr", "Parameter"))}</th><th>${esc(L("Przed", "Before"))}</th><th>${esc(L("Po", "After"))}</th></tr></thead><tbody>${rows}</tbody></table>`
-        : `<div class="empty-box"><p>${esc(L(`Liczba wykrytych różnic: ${af.diff_count ?? 0}.`, `Differences detected: ${af.diff_count ?? 0}.`))}</p></div>`;
+        : `<div class="empty-box"><p>${esc(L(`Liczba wykrytych różnic: ${af.diff_count ?? "brak"}.`, `Differences detected: ${af.diff_count ?? "N/A"}.`))}</p></div>`;
     }
   }
 
@@ -602,15 +622,19 @@
     const esysOpen = Boolean(arb.esys_server_connection_open);
 
     const badge = $("#arb-state-badge");
-    const shState = shield.shield_state || "CLEAR";
+    // Same rule as the header pill: no fresh shield state means unknown, never free.
+    const shState = state.linkLost ? "" : (shield.shield_state || "");
     if (unres.active || shState === "UNRESOLVED_LATCH") {
       badge.textContent = L("Blokada UNKNOWN", "UNKNOWN latch");
       badge.className = "tag tag-danger";
     } else if (shState === "EXTERNAL_BMW_TOOL") {
       badge.textContent = L("Zewnętrzne narzędzie BMW", "External BMW tool");
       badge.className = "tag tag-warn";
+    } else if (!shState && !arb.locked && !holder && !esysOpen) {
+      badge.textContent = L("Status nieznany", "Status unknown");
+      badge.className = "tag tag-warn";
     } else if (arb.locked || holder || esysOpen || shState !== "CLEAR") {
-      const shLabel = holder || (esysOpen ? "esys_server" : shState);
+      const shLabel = holder || (esysOpen ? "esys_server" : (shState || L("nieznany", "unknown")));
       badge.textContent = L(`Zajęta (${shLabel})`, `Busy (${shLabel})`);
       badge.className = "tag tag-warn";
     } else {
@@ -619,10 +643,18 @@
     }
 
     const extProcs = Array.isArray(arb.external_bmw_processes) ? arb.external_bmw_processes : [];
-    const extState = arb.external_bus_state?.state || "clear";
+    const extState = {
+      clear: L("brak", "none"),
+      present: L("wykryte", "detected"),
+    }[arb.external_bus_state?.state] ?? L("nieznany", "unknown");
     const arbRows = [
-      [L("Tarcza priorytetu AI", "AI priority shield"), shield.shield_state || "CLEAR"],
-      [L("Posiadacz magistrali", "Bus holder"), holder || L("brak (wolna)", "none (free)")],
+      [L("Tarcza priorytetu AI", "AI priority shield"), shield.shield_state || L("brak", "N/A")],
+      [
+        L("Posiadacz magistrali", "Bus holder"),
+        holder
+          || (esysOpen ? "esys_server" : "")
+          || (shState === "CLEAR" && !arb.locked ? L("brak (wolna)", "none (free)") : L("brak", "N/A")),
+      ],
       [L("Sesja E-Sys Server", "E-Sys Server session"), esysOpen ? L("Aktywna", "Open") : L("Zamknięta", "Closed")],
       [L("Zewnętrzne procesy BMW", "External BMW processes"), extProcs.length ? extProcs.join(", ") : extState],
       [
@@ -1030,8 +1062,8 @@
     updateInstrument("inst-volt", pt.volt, 10.0, 15.5, 2);
     updateInstrument("inst-temp", pt.oil, 40, 140, 0);
 
-    if (pt.rpm != null && pt.rpm > state.peaks.rpm) state.peaks.rpm = pt.rpm;
-    if (pt.speed != null && pt.speed > state.peaks.speed) state.peaks.speed = pt.speed;
+    if (pt.rpm != null && (state.peaks.rpm == null || pt.rpm > state.peaks.rpm)) state.peaks.rpm = pt.rpm;
+    if (pt.speed != null && (state.peaks.speed == null || pt.speed > state.peaks.speed)) state.peaks.speed = pt.speed;
     if (pt.boost != null && (state.peaks.boost == null || pt.boost > state.peaks.boost)) state.peaks.boost = pt.boost;
     if (pt.oil != null && (state.peaks.oil == null || pt.oil > state.peaks.oil)) state.peaks.oil = pt.oil;
     if (pt.volt != null && pt.volt > 5 && (state.peaks.minVolt == null || pt.volt < state.peaks.minVolt)) state.peaks.minVolt = pt.volt;
@@ -1611,7 +1643,7 @@
     const custom = ocm?.custom_names?.entries || [];
     $("#ocm-badge").textContent = sum.available ? L("Aktywny", "Active") : L("Brak bazy", "No database");
     $("#ocm-summary-grid").innerHTML = [
-      [L("Tabele CAFD", "CAFD tables"), sum.cafd_files_count ?? sum.cafd_tables ?? ((sum.bmw_untrimmed_cafds || 0) + (sum.transferred_cafds || 0))],
+      [L("Tabele CAFD", "CAFD tables"), sum.cafd_files_count ?? sum.cafd_tables ?? ((sum.bmw_untrimmed_cafds == null && sum.transferred_cafds == null) ? L("brak", "N/A") : (sum.bmw_untrimmed_cafds || 0) + (sum.transferred_cafds || 0))],
       [L("Kody SA (VO)", "SA codes (VO)"), sum.sa_codes_count ?? sum.sa_titles_count ?? 0],
       ["TypeKeys", sum.typekeys_count ?? 0],
       [L("Własne wpisy RE", "Custom RE entries"), ocm?.custom_names?.total_custom_entries ?? custom.length],
@@ -1751,18 +1783,16 @@
         const parsed = JSON.parse(ev.data);
         el.classList.add("connected");
         el.innerHTML = `<span class="status-dot" aria-hidden="true"></span><span>${esc(L("Strumień SSE aktywny", "SSE stream active"))}</span>`;
+        state.linkLost = "";
         applyStateSnapshot(parsed);
       } catch (_) {}
     });
     es.onerror = () => {
       el.classList.remove("connected");
       el.innerHTML = `<span class="status-dot" aria-hidden="true"></span><span>${esc(L("Ponawianie strumienia", "Reconnecting stream"))}</span>`;
-      const sp = $("#shield-pill");
-      if (sp) {
-        sp.classList.remove("state-ok", "state-danger");
-        sp.classList.add("state-warn");
-        $("#shield-text").textContent = L("Status magistrali nieznany (brak SSE)", "Bus status unknown (no SSE)");
-      }
+      state.linkLost = "sse";
+      renderShieldPill(null);
+      if (state.latest) renderSafetyView(state.latest.arbiter || {}, state.latest.safety_config || {}, {}, state.latest.audit_tail || []);
     };
   }
 
@@ -1776,7 +1806,7 @@
       lbl_connection: "Połączenie",
       lbl_rpm: "Obroty",
       lbl_speed: "Prędkość",
-      bus_free: "Magistrala wolna",
+      bus_unknown: "Status magistrali nieznany",
       mode_observer: "Obserwator",
       mode_live: "Odczyt live",
       nav_overview: "Przegląd",
@@ -1825,7 +1855,7 @@
       sub_dicts: "Słownik FSC i SFA",
       h1_safety: "Bezpieczeństwo magistrali i dziennik audytu",
       lead_safety: "Stan blokady VehicleBusArbiter, aktywne progi ochronne SafetyGate oraz historia zapisów bezpieczeństwa.",
-      state_free: "Wolna",
+      state_unknown: "Status nieznany",
       h2_safety_limits: "Limity SafetyGate",
       state_active: "Aktywne",
       h2_audit_log: "Dziennik audytu bezpieczeństwa",
@@ -1903,7 +1933,7 @@
       lbl_connection: "Connection",
       lbl_rpm: "RPM",
       lbl_speed: "Speed",
-      bus_free: "Bus free",
+      bus_unknown: "Bus status unknown",
       mode_observer: "Observer",
       mode_live: "Live Read",
       nav_overview: "Overview",
@@ -1952,7 +1982,7 @@
       sub_dicts: "FSC & SFA Dictionary",
       h1_safety: "Bus Safety & Security Audit Log",
       lead_safety: "VehicleBusArbiter lock state, active SafetyGate thresholds, and security audit history.",
-      state_free: "Free",
+      state_unknown: "Status unknown",
       h2_safety_limits: "SafetyGate Limits",
       state_active: "Active",
       h2_audit_log: "Security Audit Log",
@@ -2136,14 +2166,11 @@
       if (!explicit && !window.__BMW_BOOT_LANG__ && ["pl", "en"].includes(initial.ui_language)) {
         applyUiLang(initial.ui_language);
       }
+      state.linkLost = "";
       applyStateSnapshot(initial);
     } else {
-      const sp = $("#shield-pill");
-      if (sp) {
-        sp.classList.remove("state-ok", "state-danger");
-        sp.classList.add("state-warn");
-        $("#shield-text").textContent = L("Status magistrali nieznany", "Bus status unknown");
-      }
+      state.linkLost = "state";
+      renderShieldPill(null);
     }
     drawAllCharts();
     setTimeout(connectSse, 1200);

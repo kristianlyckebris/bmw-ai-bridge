@@ -37,22 +37,22 @@
       </div>
       <div class="v-cell">
         <span class="v-label">KL30</span>
-        <span class="v-value mono" id="top-volt">0.00 V</span>
+        <span class="v-value mono" id="top-volt">–</span>
       </div>
       <div class="v-cell">
         <span class="v-label" data-i18n="lbl_rpm">Obroty</span>
-        <span class="v-value mono" id="top-rpm">0 rpm</span>
+        <span class="v-value mono" id="top-rpm">–</span>
       </div>
       <div class="v-cell">
         <span class="v-label" data-i18n="lbl_speed">Prędkość</span>
-        <span class="v-value mono" id="top-speed">0 km/h</span>
+        <span class="v-value mono" id="top-speed">–</span>
       </div>
     </div>
 
     <div class="chrome-actions">
-      <div class="shield-indicator state-ok" id="shield-pill" role="status" aria-live="polite">
+      <div class="shield-indicator state-warn" id="shield-pill" role="status" aria-live="polite">
         <span class="status-dot" aria-hidden="true"></span>
-        <span id="shield-text" data-i18n="bus_free">Magistrala wolna</span>
+        <span id="shield-text" data-i18n="bus_unknown">Status magistrali nieznany</span>
       </div>
       <div class="segmented" role="group" data-i18n-aria="aria_ui_mode" aria-label="Tryb komunikacji UI">
         <button id="btn-mode-observer" class="seg-btn active" type="button" aria-pressed="true" data-i18n="mode_observer">Obserwator</button>
@@ -321,8 +321,8 @@
 
         <!-- COMPACT PERFORMANCE SUMMARY LINE -->
         <div class="summary-bar" data-i18n-aria="aria_peaks" aria-label="Wartości szczytowe sesji">
-          <div class="sum-item"><span data-i18n="pk_rpm">Maks. obroty</span><strong class="mono" id="pk-rpm">0 rpm</strong></div>
-          <div class="sum-item"><span data-i18n="pk_speed">Maks. prędkość</span><strong class="mono" id="pk-speed">0 km/h</strong></div>
+          <div class="sum-item"><span data-i18n="pk_rpm">Maks. obroty</span><strong class="mono" id="pk-rpm">–</strong></div>
+          <div class="sum-item"><span data-i18n="pk_speed">Maks. prędkość</span><strong class="mono" id="pk-speed">–</strong></div>
           <div class="sum-item"><span data-i18n="pk_boost">Maks. doładowanie</span><strong class="mono" id="pk-boost">0.00 bar</strong></div>
           <div class="sum-item"><span data-i18n="pk_oil">Maks. olej</span><strong class="mono" id="pk-oil">brak</strong></div>
           <div class="sum-item"><span data-i18n="pk_volt">Min. KL30</span><strong class="mono" id="pk-volt">brak</strong></div>
@@ -483,7 +483,7 @@
           <div class="pane">
             <div class="pane-head">
               <h2>VehicleBusArbiter</h2>
-              <span class="tag tag-ok" id="arb-state-badge" data-i18n="state_free">Wolna</span>
+              <span class="tag tag-warn" id="arb-state-badge" data-i18n="state_unknown">Status nieznany</span>
             </div>
             <div class="pane-body" id="arbiter-details"></div>
           </div>

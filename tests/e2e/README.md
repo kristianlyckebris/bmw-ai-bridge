@@ -48,6 +48,10 @@ Environment:
 | `TestI18nDictionaryIntegrity` | #7 | `UI_I18N.pl`/`.en` key parity and that every `data-i18n*` node is actually reached (`applyUiLang` silently skips unknown keys) |
 | `TestYieldBannerRendersEnglishOnServerYield` | #9 | `ui_server.py` sent `error` (Polish) with no `error_en` on 3 of 4 yield paths, so the client's `|| data.error` fallback rendered Polish |
 | `TestYieldBannerRendersEnglishOnPreflightShield` | #9 | The pre-flight short-circuit in `pollLiveSample()` assigned `shield.reason_pl` with no language check at all |
+| `TestHeaderIsUnknownBeforeFirstSnapshot` | – | Before the first `/api/state`, the header showed `0.00 V`, `0 rpm`, `0 km/h` and a green "Bus free" |
+| `TestMissingShieldStateIsNotFree` | – | A snapshot without `shield_state` was treated as `CLEAR` by the header pill and the Safety view |
+| `TestLanguageSwitchKeepsBusUnknownAfterStreamLoss` | – | With the SSE stream down, a language switch repainted the last `CLEAR` snapshot green |
+| `TestPeaksAreNotZeroBeforeSamples` | – | Max RPM and max speed read `0 rpm` / `0 km/h` before any telemetry sample |
 
 ## Note on the yield-banner tests
 
