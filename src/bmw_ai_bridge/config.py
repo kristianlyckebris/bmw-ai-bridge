@@ -289,10 +289,10 @@ class UiConfig:
 
     def __post_init__(self) -> None:
         if not isinstance(self.language, str):
-            raise ValueError(f"ui.language must be a string ('pl' or 'en'), got {self.language!r}")
+            raise ValueError(f"ui.language must be a string ('pl', 'en' or 'sv'), got {self.language!r}")
         lang = self.language.strip().lower().replace("_", "-").split("-")[0]
-        if lang not in ("pl", "en"):
-            raise ValueError(f"ui.language must be 'pl' or 'en', got {self.language!r}")
+        if lang not in ("pl", "en", "sv"):
+            raise ValueError(f"ui.language must be 'pl', 'en' or 'sv', got {self.language!r}")
         self.language = lang
 
 

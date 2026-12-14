@@ -1,6 +1,6 @@
 # Browser E2E suite (playwright-go)
 
-Localization regression suite for the Zero-Write Cockpit UI, covering issues #3–#7.
+Localization regression suite for the Zero-Write Cockpit UI, covering issues #3–#7 and the SV locale.
 
 ## Why this exists separately from `tests/`
 
@@ -52,6 +52,9 @@ Environment:
 | `TestMissingShieldStateIsNotFree` | – | A snapshot without `shield_state` was treated as `CLEAR` by the header pill and the Safety view |
 | `TestLanguageSwitchKeepsBusUnknownAfterStreamLoss` | – | With the SSE stream down, a language switch repainted the last `CLEAR` snapshot green |
 | `TestPeaksAreNotZeroBeforeSamples` | – | Max RPM and max speed read `0 rpm` / `0 km/h` before any telemetry sample |
+| `TestSwedishModeHasNoPolishText` | – | Same sweep as the EN test for the SV locale, plus a check that the rail is actually Swedish |
+| `TestServerNarrationIsSwedish` | – | The server's `title_sv` / `detail_sv` arms reach the MCP stream instead of falling back to EN or PL |
+| `TestSwedishQueryParameterAndPersistence` | – | `?lang=sv`, `<html lang>`, the SV button state and the saved choice across a reload |
 
 ## Note on the yield-banner tests
 

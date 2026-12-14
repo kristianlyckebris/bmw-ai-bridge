@@ -45,7 +45,7 @@ tester_usage_code = ""
 programming_use_case = ""
 
 # Zero-Write Cockpit UI preferences (#7)
-# language: install-wide default cockpit language, "pl" or "en".
+# language: install-wide default cockpit language, "pl", "en" or "sv".
 # Precedence at runtime: ?lang= URL param > operator's saved choice (localStorage) > this value > browser language > "pl".
 [ui]
 language = "pl"

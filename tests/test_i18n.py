@@ -111,7 +111,7 @@ RESULT_SHAPES = [
 def _load_ui_i18n() -> dict[str, dict[str, str]]:
     """Parses the UI_I18N object literal out of app.js without a JS engine.
 
-    The dictionary is plain `key: "value",` lines inside `pl: { ... }` / `en: { ... }`, so a line
+    The dictionary is plain `key: "value",` lines inside `pl: { ... }` / `en: { ... }` / `sv: { ... }`, so a line
     scanner is sufficient and avoids making the test suite depend on node being installed.
     """
     text = APP_JS.read_text(encoding="utf-8")
@@ -122,7 +122,7 @@ def _load_ui_i18n() -> dict[str, dict[str, str]]:
     entry = re.compile(r"^\s{6}([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(.+?),\s*(?://.*)?$")
     for line in body.splitlines()[1:]:
         stripped = line.strip()
-        if stripped in ("pl: {", "en: {"):
+        if stripped in ("pl: {", "en: {", "sv: {"):
             current = stripped[:2]
             out[current] = {}
             continue
@@ -171,7 +171,15 @@ def test_narrator_emits_en_arm_for_every_branch(tool: str) -> None:
             for field in ("title", "detail"):
                 assert f"{field}_pl" in narr, f"{tool}/{stage}: missing {field}_pl"
                 assert f"{field}_en" in narr, f"{tool}/{stage}: missing {field}_en"
+                assert f"{field}_sv" in narr, f"{tool}/{stage}: missing {field}_sv"
             assert narr["title_en"], f"{tool}/{stage}: title_en is empty"
+            assert narr["title_sv"], f"{tool}/{stage}: title_sv is empty"
+            assert not POLISH_CHARS.search(narr["title_sv"]), (
+                f"{tool}/{stage}: title_sv contains Polish: {narr['title_sv']!r}"
+            )
+            assert not POLISH_CHARS.search(narr["detail_sv"] or ""), (
+                f"{tool}/{stage}: detail_sv contains Polish: {narr['detail_sv']!r}"
+            )
             assert not POLISH_CHARS.search(narr["title_en"]), (
                 f"{tool}/{stage}: title_en contains Polish: {narr['title_en']!r}"
             )
@@ -195,6 +203,8 @@ def test_narrator_auto_follow_titles_are_bilingual() -> None:
                 title = af.get("title") or ""
                 if POLISH_CHARS.search(title) and not af.get("title_en"):
                     offenders.append(f"{tool}/{stage}: {title!r} has no title_en")
+                if af.get("title_en") and not af.get("title_sv"):
+                    offenders.append(f"{tool}/{stage}: {title!r} has no title_sv")
     assert not offenders, "auto_follow titles missing an English arm:\n  " + "\n  ".join(offenders)
 
 
@@ -207,6 +217,8 @@ def test_live_flash_and_coding_warnings_are_translated() -> None:
         assert not POLISH_CHARS.search(narr["detail_en"]), f"{label}: Polish in detail_en"
         assert not POLISH_CHARS.search(narr["title_en"]), f"{label}: Polish in title_en"
         assert narr["detail_en"] != narr["detail_pl"], f"{label}: detail_en is a copy of the Polish arm"
+        assert not POLISH_CHARS.search(narr["detail_sv"]), f"{label}: Polish in detail_sv"
+        assert narr["detail_sv"] not in (narr["detail_pl"], narr["detail_en"]), f"{label}: detail_sv is not translated"
     assert "ignition" in flash["detail_en"].lower() or "power supply" in flash["detail_en"].lower()
 
 
@@ -223,6 +235,10 @@ def test_shield_reasons_are_bilingual() -> None:
     assert en_count == pl_count, (
         f"check_ai_priority_shield has {pl_count} reason_pl branches but {en_count} reason_en"
     )
+    sv_count = text.count('"reason_sv"')
+    assert sv_count == pl_count, (
+        f"check_ai_priority_shield has {pl_count} reason_pl branches but {sv_count} reason_sv"
+    )
     assert callable(check_ai_priority_shield)
 
 
@@ -231,6 +247,8 @@ def test_live_state_default_is_bilingual() -> None:
     text = (SRC / "bmw_ai_bridge" / "ui_events.py").read_text(encoding="utf-8")
     assert '"narration_en"' in text, "read_live_state default is missing narration_en"
     assert '"detail_en"' in text, "read_live_state default is missing detail_en"
+    assert '"narration_sv"' in text, "read_live_state default is missing narration_sv"
+    assert '"detail_sv"' in text, "read_live_state default is missing detail_sv"
 
 
 # --------------------------------------------------------------------------------------------------
@@ -248,11 +266,13 @@ def test_gauge_presets_have_english_names() -> None:
         assert "description_en" in preset, f"{key}: missing description_en"
         assert not POLISH_CHARS.search(preset["name_en"]), f"{key}: Polish in name_en"
         assert not POLISH_CHARS.search(preset["description_en"]), f"{key}: Polish in description_en"
+        assert preset.get("name_sv"), f"{key}: missing name_sv"
+        assert preset.get("description_sv"), f"{key}: missing description_sv"
 
 
 @pytest.mark.parametrize(
     ("raw", "expected"),
-    [("pl", "pl"), ("en", "en"), ("EN", "en"), ("en-GB", "en"), ("pl_PL", "pl"), ("  En  ", "en")],
+    [("pl", "pl"), ("en", "en"), ("EN", "en"), ("en-GB", "en"), ("pl_PL", "pl"), ("  En  ", "en"), ("sv", "sv"), ("sv-SE", "sv")],
 )
 def test_ui_config_normalizes_language(raw: str, expected: str) -> None:
     assert UiConfig(language=raw).language == expected
@@ -290,7 +310,7 @@ def test_config_templates_document_ui_language() -> None:
 
 def test_ui_i18n_dictionaries_parse() -> None:
     dicts = _load_ui_i18n()
-    assert set(dicts) == {"pl", "en"}, f"expected pl and en sections, got {sorted(dicts)}"
+    assert set(dicts) == {"pl", "en", "sv"}, f"expected pl, en and sv sections, got {sorted(dicts)}"
     assert len(dicts["pl"]) > 100, f"only parsed {len(dicts['pl'])} pl keys; the parser is out of date"
 
 
@@ -298,16 +318,19 @@ def test_ui_i18n_key_sets_are_identical() -> None:
     """applyUiLang() skips unknown keys silently (`dict[key] !== undefined`), so a key present in one
     language and absent in the other produces an untranslated node with no error anywhere."""
     dicts = _load_ui_i18n()
-    pl, en = set(dicts["pl"]), set(dicts["en"])
+    pl, en, sv = set(dicts["pl"]), set(dicts["en"]), set(dicts["sv"])
     assert pl == en, (
         f"dictionary key sets differ.\n  pl-only: {sorted(pl - en)}\n  en-only: {sorted(en - pl)}"
+    )
+    assert pl == sv, (
+        f"dictionary key sets differ.\n  pl-only: {sorted(pl - sv)}\n  sv-only: {sorted(sv - pl)}"
     )
 
 
 def test_every_dom_key_exists_in_both_dictionaries() -> None:
     dicts = _load_ui_i18n()
     used = set().union(*_dom_i18n_keys().values())
-    missing = sorted(k for k in used if k not in dicts["pl"] or k not in dicts["en"])
+    missing = sorted(k for k in used if any(k not in dicts[lang] for lang in ("pl", "en", "sv")))
     assert not missing, f"data-i18n keys used in index.html but absent from UI_I18N: {missing}"
 
 
@@ -320,10 +343,11 @@ def test_no_orphan_dictionary_keys() -> None:
     assert not orphans, f"UI_I18N keys with no consumer in index.html: {orphans}"
 
 
-def test_english_dictionary_has_no_polish() -> None:
+@pytest.mark.parametrize("lang", ["en", "sv"])
+def test_non_polish_dictionaries_have_no_polish(lang: str) -> None:
     dicts = _load_ui_i18n()
-    offenders = {k: v for k, v in dicts["en"].items() if POLISH_CHARS.search(v)}
-    assert not offenders, f"UI_I18N.en entries containing Polish: {offenders}"
+    offenders = {k: v for k, v in dicts[lang].items() if POLISH_CHARS.search(v)}
+    assert not offenders, f"UI_I18N.{lang} entries containing Polish: {offenders}"
 
 
 def test_dom_attribute_i18n_hooks_are_handled() -> None:
@@ -422,7 +446,7 @@ def test_fmt_time_locale_follows_selected_language() -> None:
     block = js[js.index("function fmtTime("):]
     block = block[: block.index("\n  }") + 4]
     assert "state.lang" in block, "fmtTime() does not consult state.lang"
-    assert "pl-PL" in block and "en-GB" in block, "fmtTime() must pick a locale per language"
+    assert "pl-PL" in block and "en-GB" in block and "sv-SE" in block, "fmtTime() must pick a locale per language"
 
 
 def test_localize_narration_heuristic_is_gone() -> None:
@@ -539,6 +563,8 @@ def test_ui_server_forwards_both_shield_arms() -> None:
         f"ui_server.py forwards reason_pl {pl_uses}x but reason_en {en_uses}x -- "
         f"{pl_uses - en_uses} yield payload(s) are Polish-only (#9)"
     )
+    sv_uses = text.count('reason_sv"]')
+    assert sv_uses == pl_uses, f"ui_server.py forwards reason_pl {pl_uses}x but reason_sv {sv_uses}x"
 
 
 def test_every_ai_priority_yield_payload_is_bilingual() -> None:
@@ -554,10 +580,10 @@ def test_every_ai_priority_yield_payload_is_bilingual() -> None:
         window = "\n".join(lines[max(0, idx - 4): idx + 8])
         if '"error"' not in window:
             continue  # error_code constant only, no operator-facing text here
-        if '"error_en"' not in window:
+        if '"error_en"' not in window or '"error_sv"' not in window:
             offenders.append(f"{UI_SERVER_PY.name}:{idx + 1}")
     assert not offenders, (
-        "ERR_AI_PRIORITY_YIELD payloads with no error_en arm: " + ", ".join(offenders)
+        "ERR_AI_PRIORITY_YIELD payloads missing an error_en or error_sv arm: " + ", ".join(offenders)
     )
 
 
@@ -584,10 +610,10 @@ def test_client_picks_error_arm_through_the_shared_helper() -> None:
     """The client was correct but duplicated: two copies of `state.lang === "en" ? (x_en || x) : x`,
     which is precisely what pickNarration() already does. One code path, not three."""
     js = APP_JS.read_text(encoding="utf-8")
-    assert 'pickNarration(data.error, data.error_en)' in js, (
+    assert 'pickNarration(data.error, data.error_en, data.error_sv)' in js, (
         "the yield banner / raw-readings pane no longer route the error arms through pickNarration()"
     )
-    assert js.count('pickNarration(data.error, data.error_en)') == 2, (
+    assert js.count('pickNarration(data.error, data.error_en, data.error_sv)') == 2, (
         "expected both error-rendering sites (yield banner, raw-readings pane) to use the helper"
     )
     assert 'error_en || data.error' not in js, (

@@ -49,8 +49,10 @@ UI_GAUGE_PRESETS: dict[str, dict[str, Any]] = {
     "cockpit_sport_gauges": {
         "name": "Sport Gauges (RPM / Prędkość / Boost / Temp / IBS)",
         "name_en": "Sport Gauges (RPM / Speed / Boost / Temp / IBS)",
+        "name_sv": "Sportmätare (varvtal / hastighet / laddtryck / temp / IBS)",
         "description": "Pełny pakiet 5 zegarów głównych: obroty silnika, prędkość pojazdu (DSC), doładowanie (boost), temp. cieczy i oleju, napięcie KL30/IBS.",
         "description_en": "Full 5-gauge main package: engine RPM, vehicle speed (DSC), boost pressure, coolant and oil temperature, KL30/IBS voltage.",
+        "description_sv": "Hela paketet med 5 huvudmätare: motorvarvtal, hastighet (DSC), laddtryck, kylvätske- och oljetemperatur, KL30/IBS-spänning.",
         "items": [
             {"label": "rpm", "sgbd": "g_motor", "job": "STATUS_LESEN", "args": "ARG;INMOT"},
             {"label": "vehicle_speed", "sgbd": "g_dsc", "job": "STATUS_LESEN", "args": "ARG;GESCHWINDIGKEIT_RAD", "prefer_key": "STAT_GESCHWINDIGKEIT_FZG_WERT"},
@@ -63,8 +65,10 @@ UI_GAUGE_PRESETS: dict[str, dict[str, Any]] = {
     "cockpit_zf8hp_drivetrain": {
         "name": "ZF 8HP + Napęd (Bieg / ATF / Obroty)",
         "name_en": "ZF 8HP + Drivetrain (Gear / ATF / RPM)",
+        "name_sv": "ZF 8HP + drivlina (växel / ATF / varvtal)",
         "description": "Temperatura oleju skrzyni ATF, aktualny bieg, sprzęgło hydrokinetyczne i obroty wej/wyj.",
         "description_en": "ATF transmission oil temperature, current gear, torque converter and input/output shaft speeds.",
+        "description_sv": "ATF-oljetemperatur i växellådan, aktuell växel, momentomvandlare och varvtal på in- och utgående axel.",
         "items": [
             {"label": "rpm", "sgbd": "g_motor", "job": "STATUS_LESEN", "args": "ARG;INMOT"},
             {"label": "atf_c", "sgbd": "gsb231", "job": "STATUS_LESEN", "args": "ARG;GETRIEBEOELTMEPERATUR_WERT"},
@@ -75,8 +79,10 @@ UI_GAUGE_PRESETS: dict[str, dict[str, Any]] = {
     "cockpit_diesel_dpf": {
         "name": "Diesel DDE / DPF Monitor",
         "name_en": "Diesel DDE / DPF Monitor",
+        "name_sv": "Diesel DDE / DPF-övervakning",
         "description": "Ciśnienie różnicowe DPF, temperatura spalin, stan regeneracji.",
         "description_en": "DPF differential pressure, exhaust gas temperature, regeneration state.",
+        "description_sv": "Differenstryck över DPF, avgastemperatur, regenereringsstatus.",
         "items": [
             {"label": "rpm", "sgbd": "g_motor", "job": "STATUS_LESEN", "args": "ARG;INMOT"},
             {"label": "dpf_diff", "sgbd": "d70bx7a0", "job": "STATUS_DIFFERENZDRUCK_CSF", "args": ""},
@@ -1186,10 +1192,11 @@ def create_ui_app(
                 _sanitize_json_strict({
                     "ok": False,
                     "error_code": "ERR_AI_PRIORITY_YIELD",
-                    # The shield verdict is bilingual at the source (ui_events.check_ai_priority_shield);
-                    # both arms must be forwarded or the cockpit banner falls back to Polish (#9).
+                    # The shield verdict is localized at the source (ui_events.check_ai_priority_shield);
+                    # every arm must be forwarded or the cockpit banner falls back to Polish (#9).
                     "error": shield["reason_pl"],
                     "error_en": shield["reason_en"],
+                    "error_sv": shield["reason_sv"],
                     "shield": shield,
                 }),
                 status_code=409,
@@ -1231,7 +1238,7 @@ def create_ui_app(
             # Re-verify shield right before bus acquire
             sh2 = check_ai_priority_shield(cfg, eff_arbiter, eff_event_bus, arbiter_status=_arbiter_status_cached_external())
             if not sh2["live_polling_allowed"]:
-                return 409, {"ok": False, "error_code": "ERR_AI_PRIORITY_YIELD", "error": sh2["reason_pl"], "error_en": sh2["reason_en"], "shield": sh2}
+                return 409, {"ok": False, "error_code": "ERR_AI_PRIORITY_YIELD", "error": sh2["reason_pl"], "error_en": sh2["reason_en"], "error_sv": sh2["reason_sv"], "shield": sh2}
             ran_ediabas_job = False
             latched_unresolved = False
             client: IstaDotNetClient | None = None
@@ -1259,6 +1266,7 @@ def create_ui_app(
                                 "error_code": "ERR_VEHICLE_NOT_FOUND",
                                 "error": "Nie wykryto BMW po ENET (HSFZ/DoIP). Sprawdź kabel ENET i zapłon lub wpisz IP.",
                                 "error_en": "No BMW found over ENET (HSFZ/DoIP). Check the ENET cable and ignition, or enter an IP.",
+                                "error_sv": "Ingen BMW hittades via ENET (HSFZ/DoIP). Kontrollera ENET-kabeln och tändningen, eller ange en IP-adress.",
                                 "shield": check_ai_priority_shield(cfg, eff_arbiter, eff_event_bus, arbiter_status=_arbiter_status_cached_external()),
                             }
                         chosen_v = valid_vs[0]
@@ -1273,6 +1281,7 @@ def create_ui_app(
                                     "error_code": "ERR_AMBIGUOUS_VEHICLE",
                                     "error": f"Wykryto {len(valid_vs)} pojazdy po ENET — podaj konkretne IP pojazdu.",
                                     "error_en": f"Discovered {len(valid_vs)} vehicles over ENET — specify the exact vehicle IP.",
+                                    "error_sv": f"Hittade {len(valid_vs)} fordon via ENET — ange fordonets exakta IP-adress.",
                                     "shield": check_ai_priority_shield(cfg, eff_arbiter, eff_event_bus, arbiter_status=_arbiter_status_cached_external()),
                                 }
                             chosen_v = matched[0]
@@ -1310,7 +1319,7 @@ def create_ui_app(
                         break
                     sh_it = check_ai_priority_shield(cfg, eff_arbiter, eff_event_bus, arbiter_status=_arbiter_status_cached_external())
                     if not sh_it["live_polling_allowed"]:
-                        return 409, {"ok": False, "error_code": "ERR_AI_PRIORITY_YIELD", "error": sh_it["reason_pl"], "error_en": sh_it["reason_en"], "shield": sh_it, "readings": readings, "scalars": scalars}
+                        return 409, {"ok": False, "error_code": "ERR_AI_PRIORITY_YIELD", "error": sh_it["reason_pl"], "error_en": sh_it["reason_en"], "error_sv": sh_it["reason_sv"], "shield": sh_it, "readings": readings, "scalars": scalars}
                     try:
                         with eff_arbiter.acquire(
                             "ediabas",
@@ -1426,6 +1435,7 @@ def create_ui_app(
                     "error_code": "ERR_AI_PRIORITY_YIELD",
                     "error": f"Magistrala zajęta — UI ustąpiło: {bce}",
                     "error_en": f"Bus busy — the UI yielded: {bce}",
+                    "error_sv": f"Bussen upptagen — panelen gav företräde: {bce}",
                     "shield": check_ai_priority_shield(cfg, eff_arbiter, eff_event_bus, arbiter_status=_arbiter_status_cached_external()),
                 }
             except Exception as exc:

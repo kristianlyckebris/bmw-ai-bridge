@@ -187,7 +187,7 @@ powershell -ExecutionPolicy Bypass -File .\setup.ps1
 
 ## Zero-Write Web UI Cockpit
 
-Launch `bmw_ai_bridge.cli ui` and open `http://127.0.0.1:8765` for a 100% offline, **Zero-Write** companion workbench with a **PL / EN language switcher** in the top bar:
+Launch `bmw_ai_bridge.cli ui` and open `http://127.0.0.1:8765` for a 100% offline, **Zero-Write** companion workbench with a **PL / EN / SV language switcher** in the top bar:
 
 ![BMW AI Bridge — Overview Cockpit](docs/screenshots/cockpit-overview.png)
 

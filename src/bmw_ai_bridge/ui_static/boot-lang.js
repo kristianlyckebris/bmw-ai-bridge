@@ -18,7 +18,7 @@
 (function () {
   "use strict";
 
-  var SUPPORTED = ["pl", "en"];
+  var SUPPORTED = ["pl", "en", "sv"];
 
   function normalize(raw) {
     var code = String(raw || "").trim().toLowerCase().split(/[-_]/)[0];

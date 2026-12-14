@@ -187,7 +187,7 @@ Skrypt `setup.ps1` automatycznie wykrywa ścieżki BMW, tworzy `.venv`, kompiluj
 
 ## Kokpit Web UI Zero-Write
 
-Uruchom `bmw_ai_bridge.cli ui` i otwórz `http://127.0.0.1:8765`, aby korzystać z lokalnego, w 100% offline panelu **Zero-Write** z przełącznikiem języka **PL / EN** w górnym menu:
+Uruchom `bmw_ai_bridge.cli ui` i otwórz `http://127.0.0.1:8765`, aby korzystać z lokalnego, w 100% offline panelu **Zero-Write** z przełącznikiem języka **PL / EN / SV** w górnym menu:
 
 ![BMW AI Bridge — Przegląd Kokpitu](docs/screenshots/cockpit-overview.png)
 
