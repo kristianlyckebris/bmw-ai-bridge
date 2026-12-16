@@ -55,6 +55,9 @@ Environment:
 | `TestSwedishModeHasNoPolishText` | – | Same sweep as the EN test for the SV locale, plus a check that the rail is actually Swedish |
 | `TestServerNarrationIsSwedish` | – | The server's `title_sv` / `detail_sv` arms reach the MCP stream instead of falling back to EN or PL |
 | `TestSwedishQueryParameterAndPersistence` | – | `?lang=sv`, `<html lang>`, the SV button state and the saved choice across a reload |
+| `TestThemeIsStoredAndAppliedBeforeAppJs` | – | A saved Appearance theme is applied by `boot-lang.js` before first paint (checked with `app.js` blocked) and cleared again by the default |
+| `TestThemesDoNotChangeStatusColours` | – | Every dark preset ends up with the same ok / warn / danger colours; the light preset uses its own fixed set |
+| `TestDigitShortcutsAreOffWhileAppearanceIsOpen` | – | The 1–5 view shortcuts do not switch views behind the open Appearance dialog |
 
 ## Note on the yield-banner tests
 

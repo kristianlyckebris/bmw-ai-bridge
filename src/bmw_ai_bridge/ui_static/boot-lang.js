@@ -1,5 +1,5 @@
 /* ==========================================================================
-   BMW Bridge — pre-paint cockpit language resolver (#7)
+   BMW Bridge — pre-paint cockpit language and theme resolver (#7)
 
    Loaded synchronously from <head> so `<html lang>` is correct on the very first paint. index.html
    previously hardcoded `lang="pl"` and only applyUiLang() corrected it once boot() had run, so the
@@ -60,4 +60,20 @@
   // to decide whether /api/state's ui_language may override the startup language.
   window.__BMW_BOOT_LANG__ = lang;
   document.documentElement.lang = lang || "pl";
+
+  // Appearance theme (a visual preference from the Appearance panel). Applied here, before first
+  // paint, so a saved theme does not flash the default colours on every load. Each preset maps to
+  // the light/dark mode its fixed status colours belong to; app.js reads the same list.
+  var THEMES = {
+    neutral: "dark", daylight: "light", graphite: "dark", pitwall: "dark",
+    contrast: "dark", nordic: "dark", night: "dark"
+  };
+  window.__BMW_UI_THEMES__ = THEMES;
+  try {
+    var theme = localStorage.getItem("bmw_bridge_theme");
+    if (theme && Object.prototype.hasOwnProperty.call(THEMES, theme)) {
+      document.documentElement.setAttribute("data-theme", theme);
+      document.documentElement.setAttribute("data-mode", THEMES[theme]);
+    }
+  } catch (_) {}
 })();
